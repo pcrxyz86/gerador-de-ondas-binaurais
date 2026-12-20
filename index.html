@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auralis Wave Studio — Gerador de Ondas & Frequências</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- LameJS for real browser MP3 encoding -->
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            night: {
+              950: '#050712',
+              900: '#090d20',
+              800: '#101633',
+              700: '#1a234b',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Ambient dark background with subtle nebula glows */
+    body {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(124, 58, 237, 0.16), transparent 40%),
+        radial-gradient(circle at 82% 20%, rgba(34, 211, 238, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.08), transparent 45%),
+        #050712;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphism panel */
+    .glass {
+      background: rgba(13, 18, 42, 0.68);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    /* Custom sleek range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(148, 163, 184, 0.18);
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #22d3ee, #8b5cf6);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+      border: 2px solid #0b1026;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #22d3ee, #8b5cf6);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+      border: 2px solid #0b1026;
+    }
+
+    /* Play button pulse when active */
+    @keyframes auraPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.45), 0 0 28px rgba(139, 92, 246, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 14px rgba(34, 211, 238, 0), 0 0 38px rgba(139, 92, 246, 0.65);
+      }
+    }
+    .playing-pulse {
+      animation: auraPulse 3.2s infinite ease-in-out;
+    }
+
+    /* Preset card active glow */
+    .preset-active {
+      border-color: rgba(34, 211, 238, 0.65) !important;
+      background: linear-gradient(145deg, rgba(30, 41, 82, 0.9), rgba(67, 29, 122, 0.45)) !important;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.18);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+
+  <!-- Main App Container -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400 via-violet-500 to-amber-400 p-[1.5px] shadow-lg shadow-violet-900/40">
+          <div class="w-full h-full rounded-[14px] bg-night-950 flex items-center justify-center">
+            <!-- Inline SVG wave logo -->
+            <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0 2 2 2 0" />
+              <path d="M2 17c2-4 4-4 6 0s4 4 6 0 4-4 6 0" class="opacity-50" stroke="#a78bfa" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Auralis <span class="bg-gradient-to-r from-cyan-300 via-violet-300 to-amber-200 bg-clip-text text-transparent">Wave Studio</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400">Gerador de Ondas & Frequências Binaurais / Solfeggio</p>
+        </div>
+      </div>
+
+      <!-- Headphone tip badge -->
+      <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full glass text-xs text-slate-300 w-fit">
+        <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+        </svg>
+        <span>Use fones de ouvido para o efeito binaural estéreo completo</span>
+      </div>
+    </header>
+
+    <!-- Toast Notification Banner (No alert() ever!) -->
+    <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl glass border border-cyan-400/40 shadow-2xl text-sm text-slate-100 flex items-center gap-3 max-w-[92vw]">
+      <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
+      <span id="toastMessage">Pronto.</span>
+    </div>
+
+    <!-- Visualizer & Transport Hero Card -->
+    <section class="glass rounded-3xl overflow-hidden shadow-2xl shadow-black/50">
+      <!-- Real-time Canvas Visualizer -->
+      <div class="relative w-full h-56 sm:h-72 bg-night-950/80">
+        <canvas id="waveCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Active Status Overlay (Top) -->
+        <div class="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="px-3 py-1.5 rounded-full bg-night-950/75 border border-white/10 backdrop-blur-md text-xs sm:text-sm font-medium text-cyan-200 flex items-center gap-2">
+            <span id="statusLed" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="activePresetLabel">Recuperação de Sono</span>
+          </div>
+          <div id="activeFreqBadge" class="px-3 py-1.5 rounded-full bg-night-950/75 border border-white/10 backdrop-blur-md text-[11px] sm:text-xs text-slate-300 font-mono">
+            Onda Delta: 2.0 Hz • Portadora: 432 Hz • Ruído Marrom
+          </div>
+        </div>
+
+        <!-- Subtle description overlay (Bottom) -->
+        <div class="absolute bottom-3 left-4 right-4 text-center pointer-events-none">
+          <p id="activeDescription" class="text-xs sm:text-sm text-slate-300/90 drop-shadow">
+            Ondas Delta profundas para descanso restaurador, com chuva distante em ruído marrom suave.
+          </p>
+        </div>
+      </div>
+
+      <!-- Main Transport Controls -->
+      <div class="p-5 sm:p-6 flex flex-col items-center gap-5 border-t border-white/5">
+        <div class="flex items-center justify-center gap-4 sm:gap-6">
+          <!-- Previous / Reset Timer -->
+          <button id="btnResetTimer" title="Reiniciar Timer" class="p-3 rounded-2xl glass hover:bg-white/10 text-slate-300 hover:text-white transition active:scale-95">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
+
+          <!-- Big Play / Pause Button -->
+          <button id="btnPlayPause" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-cyan-400 via-violet-500 to-indigo-600 text-white flex items-center justify-center shadow-xl hover:brightness-110 active:scale-95 transition">
+            <svg id="iconPlay" class="w-8 h-8 sm:w-9 sm:h-9 ml-1" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            <svg id="iconPause" class="w-8 h-8 sm:w-9 sm:h-9 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+            </svg>
+          </button>
+
+          <!-- Next Random Variation -->
+          <button id="btnRandomMix" title="Sortear nova combinação harmônica" class="px-4 py-3 rounded-2xl bg-gradient-to-r from-violet-600/80 to-cyan-600/80 hover:from-violet-500 hover:to-cyan-500 border border-white/15 text-white text-sm font-medium flex items-center gap-2 transition active:scale-95 shadow-lg shadow-violet-900/30">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+            <span class="hidden sm:inline">Modo Aleatório</span>
+            <span class="sm:hidden">Mix</span>
+          </button>
+
+          <!-- Auto-Random Quick Toggle (Hero Bar) -->
+          <button id="btnHeroAutoMix" title="Ativar ou pausar troca automática de estilos" class="px-3.5 py-3 rounded-2xl glass border border-white/15 hover:border-cyan-400/50 text-slate-300 hover:text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition active:scale-95">
+            <span id="heroAutoMixDot" class="w-2 h-2 rounded-full bg-slate-500 transition-colors"></span>
+            <span class="hidden md:inline">Aleatório Automático</span>
+            <span class="md:hidden">Auto</span>
+          </button>
+        </div>
+
+        <!-- Auto-Random Live Countdown Bar (Visible when active) -->
+        <div id="autoMixCountdownWrap" class="hidden w-full max-w-2xl px-4 py-2.5 rounded-2xl bg-violet-500/10 border border-violet-400/25 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-violet-200 font-medium flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+              Aleatório Automático ativo
+            </span>
+            <span id="autoMixCountdownText" class="font-mono text-amber-200 font-semibold">Próxima troca em 30s</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
+            <div id="autoMixProgressBar" class="h-full w-0 bg-gradient-to-r from-amber-300 via-violet-400 to-cyan-400 transition-all duration-300"></div>
+          </div>
+        </div>
+
+        <!-- Timer Progress Bar & Readout -->
+        <div class="w-full max-w-2xl space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span id="timerStatusText">Sessão contínua pronta</span>
+            <span id="timerDisplay" class="font-mono text-sm text-cyan-200 font-semibold">∞</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
+            <div id="timerProgressBar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-violet-400 to-amber-300 transition-all duration-500"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Presets Grid -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Modos & Frequências (Estilo YouTube)</h2>
+        <span class="text-xs text-slate-400">Toque para alternar com crossfade suave</span>
+      </div>
+
+      <div id="presetGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Controls Grid: Mixer, Manual Tuning, Timer/Auto-Mix -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+      <!-- Mixer de Volumes -->
+      <div class="glass rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Mixer de Áudio</h3>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-slate-400">Web Audio Estéreo</span>
+        </div>
+
+        <div class="space-y-4 text-sm">
+          <!-- Master -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="volMaster" class="text-slate-300">Volume Geral</label>
+              <span id="valVolMaster" class="font-mono text-cyan-300">75%</span>
+            </div>
+            <input id="volMaster" type="range" min="0" max="100" value="75" class="w-full" />
+          </div>
+
+          <!-- Binaural -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="volBinaural" class="text-slate-300">Binaural / Portadora</label>
+              <span id="valVolBinaural" class="font-mono text-cyan-300">55%</span>
+            </div>
+            <input id="volBinaural" type="range" min="0" max="100" value="55" class="w-full" />
+          </div>
+
+          <!-- Drone Pad -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="volDrone" class="text-slate-300">Drone Harmônico (Pad)</label>
+              <span id="valVolDrone" class="font-mono text-violet-300">60%</span>
+            </div>
+            <input id="volDrone" type="range" min="0" max="100" value="60" class="w-full" />
+          </div>
+
+          <!-- Ambient Noise -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="volNoise" class="text-slate-300">Ruído Ambiente</label>
+              <span id="valVolNoise" class="font-mono text-amber-300">35%</span>
+            </div>
+            <input id="volNoise" type="range" min="0" max="100" value="35" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Ajuste Manual Fino -->
+      <div class="glass rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Ajuste Fino</h3>
+          <span id="waveBandBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/20">Delta</span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Carrier Freq -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="freqCarrier" class="text-slate-300">Frequência Portadora</label>
+              <span id="valFreqCarrier" class="font-mono text-cyan-300">432 Hz</span>
+            </div>
+            <input id="freqCarrier" type="range" min="100" max="963" step="1" value="432" class="w-full" />
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button data-carrier="174" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">174</button>
+              <button data-carrier="396" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">396</button>
+              <button data-carrier="432" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">432</button>
+              <button data-carrier="528" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">528</button>
+              <button data-carrier="639" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">639</button>
+              <button data-carrier="852" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">852</button>
+              <button data-carrier="963" class="quick-carrier px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-mono text-slate-300">963</button>
+            </div>
+          </div>
+
+          <!-- Binaural Beat Freq -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="freqBeat" class="text-slate-300">Batimento Binaural (L ≠ R)</label>
+              <span id="valFreqBeat" class="font-mono text-violet-300">2.0 Hz</span>
+            </div>
+            <input id="freqBeat" type="range" min="0.5" max="40" step="0.1" value="2.0" class="w-full" />
+          </div>
+
+          <!-- Noise Type -->
+          <div class="space-y-1.5">
+            <label for="noiseType" class="block text-xs text-slate-300">Textura de Ruído Ambiente</label>
+            <select id="noiseType" class="w-full rounded-xl bg-night-900 border border-white/10 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400">
+              <option value="brown">Ruído Marrom (Chuva distante / Caverna)</option>
+              <option value="pink">Ruído Rosa (Brisa suave / Folhas)</option>
+              <option value="white">Ruído Branco Suave (Filtrado)</option>
+              <option value="off">Desligado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Duração da Sessão & Transição Automática -->
+      <div class="glass rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Longas Durações & Timer</h3>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/20">Fade-out suave</span>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs text-slate-300">Duração da Reprodução</label>
+          <div id="durationButtons" class="grid grid-cols-4 gap-2">
+            <button data-min="5" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">5 min</button>
+            <button data-min="15" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">15 min</button>
+            <button data-min="30" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">30 min</button>
+            <button data-min="60" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">1 h</button>
+            <button data-min="120" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">2 h</button>
+            <button data-min="240" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">4 h</button>
+            <button data-min="480" class="dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition">8 h</button>
+            <button data-min="0" class="dur-btn py-2 rounded-xl text-xs font-medium bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 transition">∞</button>
+          </div>
+        </div>
+
+        <!-- Auto Random Transition -->
+        <div class="pt-2 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="toggleAutoMix" class="text-xs text-slate-200 font-medium cursor-pointer flex items-center gap-2">
+              <span>Aleatório Automático</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200">Rápido</span>
+            </label>
+            <input id="toggleAutoMix" type="checkbox" class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Trocar a cada</span>
+            <select id="autoMixInterval" class="flex-1 rounded-lg bg-night-900 border border-white/10 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-400">
+              <option value="15">15 segundos</option>
+              <option value="30" selected>30 segundos (Padrão)</option>
+              <option value="45">45 segundos</option>
+              <option value="60">1 minuto</option>
+              <option value="120">2 minutos</option>
+              <option value="300">5 minutos</option>
+            </select>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Alterna estilos automaticamente com crossfade suave de 3–5s, sorteando sempre um estilo diferente do atual.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download MP3 Section -->
+    <section class="glass rounded-3xl p-5 sm:p-6 space-y-4 border border-cyan-400/15">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h3 class="text-base font-semibold text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Exportar Áudio em MP3 Real
+          </h3>
+          <p class="text-xs text-slate-400">
+            Renderização inteligente em blocos com loop contínuo perfeito (sem travar o navegador, mesmo para arquivos de longas durações).
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <select id="exportDuration" class="rounded-xl bg-night-900 border border-white/15 px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-400">
+            <option value="1">1 minuto (Rápido)</option>
+            <option value="5" selected>5 minutos</option>
+            <option value="15">15 minutos</option>
+            <option value="30">30 minutos</option>
+            <option value="60">1 hora</option>
+            <option value="120">2 horas</option>
+            <option value="240">4 horas</option>
+          </select>
+
+          <button id="btnExportMp3" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-110 text-night-950 font-semibold text-sm flex items-center gap-2 shadow-lg shadow-amber-900/30 active:scale-95 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Baixar MP3
+          </button>
+
+          <button id="btnCancelExport" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/30 text-sm font-medium transition">
+            Cancelar
+          </button>
+        </div>
+      </div>
+
+      <!-- Export Progress Bar -->
+      <div id="exportProgressWrap" class="hidden space-y-2 pt-2 border-t border-white/10">
+        <div class="flex items-center justify-between text-xs">
+          <span id="exportStatusText" class="text-cyan-200">Preparando síntese estéreo...</span>
+          <span id="exportPercentText" class="font-mono text-amber-300 font-semibold">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="exportProgressBar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-violet-500 to-amber-400 transition-all duration-150"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-slate-500 pb-4">
+      Auralis Wave Studio • Áudio gerado proceduralmente no seu navegador com Web Audio API.
+    </footer>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * AURALIS WAVE STUDIO — Complete Single-File Engine
+     *************************************************************************/
+
+    // Presets inspired by top YouTube relaxation / binaural channels
+    const PRESETS = [
+      {
+        id: 'recuperacao-sono',
+        name: 'Recuperação de Sono',
+        slug: 'recuperacao-de-sono',
+        badge: 'Delta • 1.5–3 Hz',
+        description: 'Ondas Delta profundas para descanso restaurador, com chuva distante em ruído marrom suave.',
+        carrier: 432,
+        beat: 2.0,
+        noise: 'brown',
+        volBinaural: 0.55,
+        volDrone: 0.65,
+        volNoise: 0.42,
+        accent: '#60a5fa',
+        droneType: 'deep',
+      },
+      {
+        id: 'restauracao-energetica',
+        name: 'Restauração Energética',
+        slug: 'restauracao-energetica',
+        badge: 'Alpha/Beta • 10–14 Hz',
+        description: 'Frequência 528 Hz Solfeggio com drone harmônico luminoso e leve brisa em ruído rosa.',
+        carrier: 528,
+        beat: 11.5,
+        noise: 'pink',
+        volBinaural: 0.50,
+        volDrone: 0.58,
+        volNoise: 0.20,
+        accent: '#34d399',
+        droneType: 'bright',
+      },
+      {
+        id: 'estimulacao-sono',
+        name: 'Estimulação do Sono',
+        slug: 'estimulacao-do-sono',
+        badge: 'Theta • 4.5 Hz',
+        description: 'Transição lenta e envolvente em ondas Theta (174 Hz) para induzir sonolência leve e paz mental.',
+        carrier: 174,
+        beat: 4.5,
+        noise: 'pink',
+        volBinaural: 0.52,
+        volDrone: 0.62,
+        volNoise: 0.35,
+        accent: '#a78bfa',
+        droneType: 'warm',
+      },
+      {
+        id: 'ativacao-pineal',
+        name: 'Ativação da Pineal',
+        slug: 'ativacao-da-pineal',
+        badge: '963 Hz • Schumann',
+        description: 'Frequência 963 Hz Solfeggio com Ressonância Schumann (7.83 Hz) e drone etéreo cristalino.',
+        carrier: 963,
+        beat: 7.83,
+        noise: 'brown',
+        volBinaural: 0.42,
+        volDrone: 0.60,
+        volNoise: 0.18,
+        accent: '#fbbf24',
+        droneType: 'ethereal',
+      },
+    ];
+
+    const SOLFEGGIO_POOL = [174, 285, 396, 417, 432, 528, 639, 741, 852, 963];
+    const BEAT_POOL = [
+      { label: 'Delta', min: 1.0, max: 3.5 },
+      { label: 'Theta', min: 4.0, max: 7.83 },
+      { label: 'Alpha', min: 8.5, max: 12.0 },
+      { label: 'Beta Leve', min: 13.0, max: 16.0 },
+      { label: 'Gamma', min: 32.0, max: 40.0 },
+    ];
+    const NOISE_LABELS = {
+      brown: 'Ruído Marrom',
+      pink: 'Ruído Rosa',
+      white: 'Ruído Branco Suave',
+      off: 'Sem Ruído',
+    };
+
+    // App State
+    const state = {
+      isPlaying: false,
+      activePresetId: PRESETS[0].id,
+      presetName: PRESETS[0].name,
+      presetSlug: PRESETS[0].slug,
+      description: PRESETS[0].description,
+      carrier: PRESETS[0].carrier,
+      beat: PRESETS[0].beat,
+      noise: PRESETS[0].noise,
+      accent: PRESETS[0].accent,
+      droneType: PRESETS[0].droneType,
+      volMaster: 0.75,
+      volBinaural: 0.55,
+      volDrone: 0.60,
+      volNoise: 0.35,
+      durationMin: 0, // 0 = continuous
+      remainingSec: 0,
+      timerInterval: null,
+      autoMixIntervalId: null,
+      autoMixTickId: null,
+      autoMixRemainingSec: 30,
+      isExporting: false,
+      cancelExportFlag: false,
+    };
+
+    // Web Audio API Nodes
+    let audioCtx = null;
+    let masterGain = null;
+    let binauralGain = null;
+    let droneGain = null;
+    let noiseGain = null;
+    let oscLeft = null;
+    let oscRight = null;
+    let droneOscs = [];
+    let droneFilter = null;
+    let droneLfo = null;
+    let noiseSource = null;
+    let noiseFilter = null;
+    let analyser = null;
+    let freqData = null;
+
+    // UI References
+    const el = {
+      presetGrid: document.getElementById('presetGrid'),
+      btnPlayPause: document.getElementById('btnPlayPause'),
+      iconPlay: document.getElementById('iconPlay'),
+      iconPause: document.getElementById('iconPause'),
+      btnRandomMix: document.getElementById('btnRandomMix'),
+      btnHeroAutoMix: document.getElementById('btnHeroAutoMix'),
+      heroAutoMixDot: document.getElementById('heroAutoMixDot'),
+      autoMixCountdownWrap: document.getElementById('autoMixCountdownWrap'),
+      autoMixCountdownText: document.getElementById('autoMixCountdownText'),
+      autoMixProgressBar: document.getElementById('autoMixProgressBar'),
+      btnResetTimer: document.getElementById('btnResetTimer'),
+      statusLed: document.getElementById('statusLed'),
+      activePresetLabel: document.getElementById('activePresetLabel'),
+      activeFreqBadge: document.getElementById('activeFreqBadge'),
+      activeDescription: document.getElementById('activeDescription'),
+      waveBandBadge: document.getElementById('waveBandBadge'),
+      volMaster: document.getElementById('volMaster'),
+      volBinaural: document.getElementById('volBinaural'),
+      volDrone: document.getElementById('volDrone'),
+      volNoise: document.getElementById('volNoise'),
+      valVolMaster: document.getElementById('valVolMaster'),
+      valVolBinaural: document.getElementById('valVolBinaural'),
+      valVolDrone: document.getElementById('valVolDrone'),
+      valVolNoise: document.getElementById('valVolNoise'),
+      freqCarrier: document.getElementById('freqCarrier'),
+      freqBeat: document.getElementById('freqBeat'),
+      valFreqCarrier: document.getElementById('valFreqCarrier'),
+      valFreqBeat: document.getElementById('valFreqBeat'),
+      noiseType: document.getElementById('noiseType'),
+      timerDisplay: document.getElementById('timerDisplay'),
+      timerStatusText: document.getElementById('timerStatusText'),
+      timerProgressBar: document.getElementById('timerProgressBar'),
+      toggleAutoMix: document.getElementById('toggleAutoMix'),
+      autoMixInterval: document.getElementById('autoMixInterval'),
+      exportDuration: document.getElementById('exportDuration'),
+      btnExportMp3: document.getElementById('btnExportMp3'),
+      btnCancelExport: document.getElementById('btnCancelExport'),
+      exportProgressWrap: document.getElementById('exportProgressWrap'),
+      exportStatusText: document.getElementById('exportStatusText'),
+      exportPercentText: document.getElementById('exportPercentText'),
+      exportProgressBar: document.getElementById('exportProgressBar'),
+      toastBanner: document.getElementById('toastBanner'),
+      toastMessage: document.getElementById('toastMessage'),
+      toastDot: document.getElementById('toastDot'),
+      canvas: document.getElementById('waveCanvas'),
+    };
+
+    let toastTimeout = null;
+    function showToast(msg, type = 'info') {
+      el.toastMessage.textContent = msg;
+      el.toastDot.className = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (
+        type === 'error' ? 'bg-rose-400' :
+        type === 'warn' ? 'bg-amber-400' :
+        type === 'success' ? 'bg-emerald-400' : 'bg-cyan-400'
+      );
+      el.toastBanner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.toastBanner.classList.add('hidden');
+      }, 4200);
+    }
+
+    function getBandName(beatHz) {
+      if (beatHz < 4) return 'Delta';
+      if (beatHz < 8) return 'Theta';
+      if (beatHz <= 12.5) return 'Alpha';
+      if (beatHz <= 30) return 'Beta';
+      return 'Gamma';
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+    }
+
+    function renderPresetCards() {
+      el.presetGrid.innerHTML = '';
+      PRESETS.forEach((p) => {
+        const isActive = state.activePresetId === p.id;
+        const btn = document.createElement('button');
+        btn.className = `text-left rounded-2xl p-4 glass border border-white/10 hover:border-cyan-400/40 transition-all duration-200 flex flex-col gap-2 active:scale-[0.99] ${isActive ? 'preset-active' : ''}`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2 w-full">
+            <span class="font-semibold text-sm text-white">${p.name}</span>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.accent}; box-shadow:0 0 10px ${p.accent};"></span>
+          </div>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-slate-300 w-fit">${p.badge}</span>
+          <p class="text-xs text-slate-400 leading-relaxed line-clamp-2">${p.description}</p>
+        `;
+        btn.addEventListener('click', () => applyPreset(p));
+        el.presetGrid.appendChild(btn);
+      });
+    }
+
+    function updateReadouts() {
+      const band = getBandName(state.beat);
+      el.activePresetLabel.textContent = state.presetName;
+      el.activeFreqBadge.textContent = `Onda ${band}: ${state.beat.toFixed(2).replace(/\.00$/, '.0')} Hz • Portadora: ${Math.round(state.carrier)} Hz • ${NOISE_LABELS[state.noise]}`;
+      el.activeDescription.textContent = state.description;
+      el.waveBandBadge.textContent = band;
+
+      el.freqCarrier.value = Math.round(state.carrier);
+      el.valFreqCarrier.textContent = `${Math.round(state.carrier)} Hz`;
+      el.freqBeat.value = state.beat;
+      el.valFreqBeat.textContent = `${Number(state.beat).toFixed(1)} Hz`;
+      el.noiseType.value = state.noise;
+
+      el.volMaster.value = Math.round(state.volMaster * 100);
+      el.valVolMaster.textContent = `${Math.round(state.volMaster * 100)}%`;
+      el.volBinaural.value = Math.round(state.volBinaural * 100);
+      el.valVolBinaural.textContent = `${Math.round(state.volBinaural * 100)}%`;
+      el.volDrone.value = Math.round(state.volDrone * 100);
+      el.valVolDrone.textContent = `${Math.round(state.volDrone * 100)}%`;
+      el.volNoise.value = Math.round(state.volNoise * 100);
+      el.valVolNoise.textContent = `${Math.round(state.volNoise * 100)}%`;
+
+      renderPresetCards();
+    }
+
+    /*************************************************************************
+     * WEB AUDIO API ENGINE (Real Stereo Binaural + Harmonic Drone + Noise)
+     *************************************************************************/
+    function createNoiseBuffer(ctx, type) {
+      const length = ctx.sampleRate * 4;
+      const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buffer.getChannelData(ch);
+        if (type === 'brown') {
+          let last = 0;
+          for (let i = 0; i < length; i++) {
+            const white = Math.random() * 2 - 1;
+            out[i] = (last + 0.02 * white) / 1.02;
+            last = out[i];
+            out[i] *= 3.2;
+          }
+        } else if (type === 'pink') {
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < length; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+            b6 = white * 0.115926;
+          }
+        } else {
+          for (let i = 0; i < length; i++) {
+            out[i] = (Math.random() * 2 - 1) * 0.35;
+          }
+        }
+      }
+      return buffer;
+    }
+
+    function initAudioEngine() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0001;
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+
+      masterGain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      // Binaural Stereo Pair
+      binauralGain = audioCtx.createGain();
+      binauralGain.gain.value = state.volBinaural * 0.35;
+      const merger = audioCtx.createChannelMerger(2);
+      oscLeft = audioCtx.createOscillator();
+      oscRight = audioCtx.createOscillator();
+      oscLeft.type = 'sine';
+      oscRight.type = 'sine';
+      oscLeft.connect(merger, 0, 0);
+      oscRight.connect(merger, 0, 1);
+      merger.connect(binauralGain);
+      binauralGain.connect(masterGain);
+      oscLeft.start();
+      oscRight.start();
+
+      // Harmonic Drone / Pad Layer
+      droneGain = audioCtx.createGain();
+      droneGain.gain.value = state.volDrone * 0.25;
+      droneFilter = audioCtx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.value = 650;
+      droneFilter.Q.value = 0.9;
+
+      // Slow LFO breathing filter
+      droneLfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      droneLfo.type = 'sine';
+      droneLfo.frequency.value = 0.06; // ~16s breathing cycle
+      lfoGain.gain.value = 180;
+      droneLfo.connect(lfoGain);
+      lfoGain.connect(droneFilter.frequency);
+      droneLfo.start();
+
+      const ratios = [0.25, 0.5, 0.75]; // sub, octave, fifth feel
+      ratios.forEach((r, idx) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = idx === 1 ? 'triangle' : 'sine';
+        osc.detune.value = (idx - 1) * 4;
+        const g = audioCtx.createGain();
+        g.gain.value = idx === 0 ? 0.5 : idx === 1 ? 0.3 : 0.22;
+        osc.connect(g);
+        g.connect(droneFilter);
+        osc.start();
+        droneOscs.push({ osc, ratio: r });
+      });
+      droneFilter.connect(droneGain);
+      droneGain.connect(masterGain);
+
+      // Noise Layer
+      noiseGain = audioCtx.createGain();
+      noiseGain.gain.value = state.volNoise * 0.45;
+      noiseFilter = audioCtx.createBiquadFilter();
+      noiseFilter.type = 'lowpass';
+      noiseFilter.frequency.value = 950;
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(masterGain);
+
+      rebuildNoiseSource();
+      syncAudioFrequencies(0.05);
+    }
+
+    function rebuildNoiseSource() {
+      if (!audioCtx || !noiseFilter) return;
+      if (noiseSource) {
+        try { noiseSource.stop(); } catch (_) {}
+        noiseSource.disconnect();
+        noiseSource = null;
+      }
+      if (state.noise === 'off') return;
+
+      noiseSource = audioCtx.createBufferSource();
+      noiseSource.buffer = createNoiseBuffer(audioCtx, state.noise);
+      noiseSource.loop = true;
+      noiseFilter.frequency.setTargetAtTime(
+        state.noise === 'brown' ? 520 : state.noise === 'pink' ? 1100 : 1800,
+        audioCtx.currentTime,
+        0.2
+      );
+      noiseSource.connect(noiseFilter);
+      noiseSource.start();
+    }
+
+    function syncAudioFrequencies(ramp = 0.6) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const leftF = Math.max(40, state.carrier - state.beat / 2);
+      const rightF = Math.max(40, state.carrier + state.beat / 2);
+      oscLeft.frequency.setTargetAtTime(leftF, now, ramp);
+      oscRight.frequency.setTargetAtTime(rightF, now, ramp);
+
+      const base = state.carrier > 600 ? state.carrier * 0.5 : state.carrier;
+      droneOscs.forEach(({ osc, ratio }) => {
+        osc.frequency.setTargetAtTime(Math.max(55, base * ratio), now, ramp);
+      });
+
+      binauralGain.gain.setTargetAtTime(state.volBinaural * 0.35, now, 0.25);
+      droneGain.gain.setTargetAtTime(state.volDrone * 0.25, now, 0.25);
+      noiseGain.gain.setTargetAtTime(state.noise === 'off' ? 0 : state.volNoise * 0.45, now, 0.25);
+      if (state.isPlaying) {
+        masterGain.gain.setTargetAtTime(state.volMaster, now, 0.3);
+      }
+    }
+
+    async function togglePlay() {
+      initAudioEngine();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      if (!state.isPlaying) {
+        state.isPlaying = true;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setTargetAtTime(state.volMaster, now, 0.8);
+        el.iconPlay.classList.add('hidden');
+        el.iconPause.classList.remove('hidden');
+        el.btnPlayPause.classList.add('playing-pulse');
+        el.statusLed.className = 'w-2 h-2 rounded-full bg-cyan-400 animate-pulse';
+        startSessionTimer();
+        scheduleAutoMix();
+      } else {
+        stopPlayback(0.5);
+      }
+    }
+
+    function stopPlayback(fadeSec = 0.5) {
+      state.isPlaying = false;
+      if (audioCtx && masterGain) {
+        const now = audioCtx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setTargetAtTime(0.0001, now, fadeSec / 3);
+      }
+      el.iconPlay.classList.remove('hidden');
+      el.iconPause.classList.add('hidden');
+      el.btnPlayPause.classList.remove('playing-pulse');
+      el.statusLed.className = 'w-2 h-2 rounded-full bg-slate-500';
+      clearInterval(state.timerInterval);
+      clearInterval(state.autoMixIntervalId);
+      clearInterval(state.autoMixTickId);
+      el.autoMixCountdownWrap.classList.add('hidden');
+    }
+
+    function applyPreset(p) {
+      state.activePresetId = p.id;
+      state.presetName = p.name;
+      state.presetSlug = p.slug;
+      state.description = p.description;
+      state.carrier = p.carrier;
+      state.beat = p.beat;
+      state.noise = p.noise;
+      state.volBinaural = p.volBinaural;
+      state.volDrone = p.volDrone;
+      state.volNoise = p.volNoise;
+      state.accent = p.accent;
+      state.droneType = p.droneType;
+      updateReadouts();
+      if (audioCtx) {
+        rebuildNoiseSource();
+        syncAudioFrequencies(0.9);
+      }
+    }
+
+    function triggerRandomMix(isAuto = false) {
+      // Pick either one of the main presets (different from current) or a fresh harmonic variation
+      const usePreset = Math.random() < 0.6;
+      const rampTime = isAuto ? 2.2 : 1.0;
+
+      if (usePreset) {
+        const candidates = PRESETS.filter((p) => p.id !== state.activePresetId);
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        state.activePresetId = chosen.id;
+        state.presetName = chosen.name;
+        state.presetSlug = chosen.slug;
+        state.description = chosen.description;
+        state.carrier = chosen.carrier;
+        state.beat = chosen.beat;
+        state.noise = chosen.noise;
+        state.volBinaural = chosen.volBinaural;
+        state.volDrone = chosen.volDrone;
+        state.volNoise = chosen.volNoise;
+        state.accent = chosen.accent;
+        state.droneType = chosen.droneType;
+
+        updateReadouts();
+        if (audioCtx) {
+          rebuildNoiseSource();
+          syncAudioFrequencies(rampTime);
+        }
+        if (!isAuto) {
+          showToast(`Estilo sorteado: ${chosen.name}`, 'info');
+        }
+        return;
+      }
+
+      const carrier = SOLFEGGIO_POOL[Math.floor(Math.random() * SOLFEGGIO_POOL.length)];
+      const bandObj = BEAT_POOL[Math.floor(Math.random() * BEAT_POOL.length)];
+      const beat = +(bandObj.min + Math.random() * (bandObj.max - bandObj.min)).toFixed(1);
+      const noises = ['brown', 'pink', 'white'];
+      const noise = noises[Math.floor(Math.random() * noises.length)];
+      const accents = ['#22d3ee', '#a78bfa', '#34d399', '#fbbf24', '#60a5fa'];
+
+      state.activePresetId = 'random';
+      state.presetName = `Mix Aleatório (${bandObj.label})`;
+      state.presetSlug = `mix-${bandObj.label.toLowerCase().replace(/\s+/g, '-')}`;
+      state.carrier = carrier;
+      state.beat = beat;
+      state.noise = noise;
+      state.accent = accents[Math.floor(Math.random() * accents.length)];
+      state.description = `Combinação harmônica sorteada: ${carrier} Hz com ondas ${bandObj.label} (${beat} Hz) e ${NOISE_LABELS[noise].toLowerCase()}.`;
+
+      updateReadouts();
+      if (audioCtx) {
+        rebuildNoiseSource();
+        syncAudioFrequencies(rampTime);
+      }
+      if (!isAuto) {
+        showToast(`Nova combinação: ${carrier} Hz • ${bandObj.label} ${beat} Hz`, 'info');
+      }
+    }
+
+    /*************************************************************************
+     * SESSION TIMER & AUTO TRANSITION
+     *************************************************************************/
+    function setDuration(min) {
+      state.durationMin = min;
+      state.remainingSec = min * 60;
+      document.querySelectorAll('.dur-btn').forEach((b) => {
+        const val = Number(b.dataset.min);
+        if (val === min) {
+          b.className = 'dur-btn py-2 rounded-xl text-xs font-medium bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 transition';
+        } else {
+          b.className = 'dur-btn py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 transition';
+        }
+      });
+      updateTimerUI();
+      if (state.isPlaying) {
+        startSessionTimer();
+      }
+    }
+
+    function updateTimerUI() {
+      if (state.durationMin === 0) {
+        el.timerDisplay.textContent = '∞';
+        el.timerStatusText.textContent = state.isPlaying ? 'Reprodução contínua ativa' : 'Sessão contínua pronta';
+        el.timerProgressBar.style.width = state.isPlaying ? '100%' : '0%';
+      } else {
+        const total = state.durationMin * 60;
+        const elapsed = Math.max(0, total - state.remainingSec);
+        const pct = Math.min(100, (elapsed / total) * 100);
+        el.timerDisplay.textContent = formatTime(state.remainingSec);
+        el.timerStatusText.textContent = state.isPlaying ? `Sessão de ${state.durationMin >= 60 ? state.durationMin / 60 + 'h' : state.durationMin + ' min'} em andamento` : `Timer pronto (${state.durationMin >= 60 ? state.durationMin / 60 + 'h' : state.durationMin + ' min'})`;
+        el.timerProgressBar.style.width = `${pct}%`;
+      }
+    }
+
+    function startSessionTimer() {
+      clearInterval(state.timerInterval);
+      updateTimerUI();
+      if (state.durationMin === 0) return;
+
+      state.timerInterval = setInterval(() => {
+        if (!state.isPlaying) return;
+        state.remainingSec -= 1;
+        updateTimerUI();
+        if (state.remainingSec <= 0) {
+          stopPlayback(4.0);
+          showToast('Sessão concluída! Fade-out finalizado.', 'success');
+        }
+      }, 1000);
+    }
+
+    function syncAutoMixUI() {
+      const enabled = el.toggleAutoMix.checked;
+      if (enabled) {
+        el.btnHeroAutoMix.classList.add('border-cyan-400/60', 'bg-cyan-500/15', 'text-cyan-100');
+        el.heroAutoMixDot.className = 'w-2 h-2 rounded-full bg-cyan-300 animate-pulse';
+      } else {
+        el.btnHeroAutoMix.classList.remove('border-cyan-400/60', 'bg-cyan-500/15', 'text-cyan-100');
+        el.heroAutoMixDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      }
+    }
+
+    function updateAutoMixCountdownUI(totalSec) {
+      const rem = Math.max(0, state.autoMixRemainingSec);
+      const pct = Math.min(100, Math.max(0, ((totalSec - rem) / totalSec) * 100));
+      el.autoMixCountdownText.textContent = `Próxima troca em ${formatTime(rem)}`;
+      el.autoMixProgressBar.style.width = `${pct}%`;
+    }
+
+    function scheduleAutoMix() {
+      clearInterval(state.autoMixIntervalId);
+      clearInterval(state.autoMixTickId);
+      syncAutoMixUI();
+
+      if (!el.toggleAutoMix.checked || !state.isPlaying) {
+        el.autoMixCountdownWrap.classList.add('hidden');
+        return;
+      }
+
+      const totalSec = Number(el.autoMixInterval.value);
+      state.autoMixRemainingSec = totalSec;
+      el.autoMixCountdownWrap.classList.remove('hidden');
+      updateAutoMixCountdownUI(totalSec);
+
+      state.autoMixTickId = setInterval(() => {
+        if (!state.isPlaying || !el.toggleAutoMix.checked) return;
+        state.autoMixRemainingSec -= 1;
+        if (state.autoMixRemainingSec <= 0) {
+          triggerRandomMix(true);
+          state.autoMixRemainingSec = Number(el.autoMixInterval.value);
+        }
+        updateAutoMixCountdownUI(Number(el.autoMixInterval.value));
+      }, 1000);
+    }
+
+    /*************************************************************************
+     * REAL-TIME HTML5 CANVAS VISUALIZER
+     *************************************************************************/
+    const ctx2d = el.canvas.getContext('2d');
+    const particles = Array.from({ length: 42 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: Math.random() * 1.8 + 0.6,
+      vx: (Math.random() - 0.5) * 0.00025,
+      vy: (Math.random() - 0.5) * 0.00025,
+      a: Math.random() * 0.5 + 0.2,
+    }));
+
+    function resizeCanvas() {
+      const rect = el.canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      el.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      el.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let animPhase = 0;
+    function drawVisualizer() {
+      const w = el.canvas.clientWidth;
+      const h = el.canvas.clientHeight;
+      ctx2d.clearRect(0, 0, w, h);
+
+      // Measure live amplitude
+      let amp = state.isPlaying ? 0.6 : 0.14;
+      if (analyser && freqData && state.isPlaying) {
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < 40; i++) sum += freqData[i];
+        amp = 0.28 + (sum / (40 * 255)) * 0.9;
+      }
+
+      // Soft central radial glow
+      const rad = ctx2d.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, Math.max(w, h) * 0.45);
+      rad.addColorStop(0, state.isPlaying ? 'rgba(139, 92, 246, 0.20)' : 'rgba(56, 189, 248, 0.08)');
+      rad.addColorStop(1, 'rgba(5, 7, 18, 0)');
+      ctx2d.fillStyle = rad;
+      ctx2d.fillRect(0, 0, w, h);
+
+      // Subtle floating stardust
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = 1;
+        if (p.x > 1) p.x = 0;
+        if (p.y < 0) p.y = 1;
+        if (p.y > 1) p.y = 0;
+        ctx2d.beginPath();
+        ctx2d.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+        ctx2d.fillStyle = `rgba(226, 232, 240, ${state.isPlaying ? p.a : p.a * 0.45})`;
+        ctx2d.fill();
+      });
+
+      // Layered Sine Waves (dynamically tinted by the active style's accent color)
+      const hexToRgba = (hex, alpha) => {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16) || 34;
+        const g = parseInt(clean.substring(2, 4), 16) || 211;
+        const b = parseInt(clean.substring(4, 6), 16) || 238;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      };
+      const waveConfigs = [
+        { color: hexToRgba(state.accent, 0.9), width: 2.6, freq: 1.6, speed: 1.0, scale: 1.0 },
+        { color: 'rgba(167, 139, 250, 0.65)', width: 2.0, freq: 2.3, speed: -0.75, scale: 0.72 },
+        { color: 'rgba(251, 191, 36, 0.42)', width: 1.5, freq: 3.1, speed: 0.55, scale: 0.48 },
+      ];
+
+      const beatFactor = 0.012 + Math.min(state.beat, 20) * 0.002;
+      animPhase += state.isPlaying ? beatFactor * 2.2 : 0.012;
+
+      waveConfigs.forEach((cfg) => {
+        ctx2d.beginPath();
+        ctx2d.lineWidth = cfg.width;
+        ctx2d.strokeStyle = cfg.color;
+        ctx2d.shadowBlur = state.isPlaying ? 14 : 6;
+        ctx2d.shadowColor = cfg.color;
+        for (let x = 0; x <= w; x += 3) {
+          const norm = x / w;
+          const envelope = Math.sin(norm * Math.PI); // taper smoothly at edges
+          const y = h / 2 + Math.sin(norm * Math.PI * 2 * cfg.freq + animPhase * cfg.speed) * (h * 0.22 * amp * cfg.scale * envelope);
+          if (x === 0) ctx2d.moveTo(x, y);
+          else ctx2d.lineTo(x, y);
+        }
+        ctx2d.stroke();
+      });
+      ctx2d.shadowBlur = 0;
+
+      requestAnimationFrame(drawVisualizer);
+    }
+
+    /*************************************************************************
+     * SMART CHUNKED MP3 EXPORT (LameJS with automatic WAV fallback)
+     *************************************************************************/
+    function generateSeamlessLoopPCM(sampleRate, loopSec) {
+      const len = sampleRate * loopSec;
+      const left = new Float32Array(len);
+      const right = new Float32Array(len);
+
+      const carrier = state.carrier;
+      const fL = Math.max(40, carrier - state.beat / 2);
+      const fR = Math.max(40, carrier + state.beat / 2);
+      const baseDrone = carrier > 600 ? carrier * 0.5 : carrier;
+
+      // Quantize frequencies slightly to loopSec for click-free seamless looping
+      const q = (f) => Math.round(f * loopSec) / loopSec;
+      const qFL = q(fL);
+      const qFR = q(fR);
+      const qD1 = q(Math.max(55, baseDrone * 0.25));
+      const qD2 = q(Math.max(55, baseDrone * 0.5));
+      const qD3 = q(Math.max(55, baseDrone * 0.75));
+
+      let lastBrownL = 0, lastBrownR = 0;
+      const fadeSamples = Math.floor(sampleRate * 0.15);
+
+      for (let i = 0; i < len; i++) {
+        const t = i / sampleRate;
+        const binL = Math.sin(2 * Math.PI * qFL * t) * state.volBinaural * 0.32;
+        const binR = Math.sin(2 * Math.PI * qFR * t) * state.volBinaural * 0.32;
+
+        const lfo = 0.78 + 0.22 * Math.sin(2 * Math.PI * (1 / loopSec) * t);
+        const drone = (
+          Math.sin(2 * Math.PI * qD1 * t) * 0.5 +
+          Math.sin(2 * Math.PI * qD2 * t) * 0.3 +
+          Math.sin(2 * Math.PI * qD3 * t) * 0.2
+        ) * state.volDrone * 0.24 * lfo;
+
+        let nL = 0, nR = 0;
+        if (state.noise !== 'off') {
+          const wL = Math.random() * 2 - 1;
+          const wR = Math.random() * 2 - 1;
+          if (state.noise === 'brown') {
+            lastBrownL = (lastBrownL + 0.02 * wL) / 1.02;
+            lastBrownR = (lastBrownR + 0.02 * wR) / 1.02;
+            nL = lastBrownL * 2.5 * state.volNoise * 0.32;
+            nR = lastBrownR * 2.5 * state.volNoise * 0.32;
+          } else {
+            nL = wL * state.volNoise * 0.12;
+            nR = wR * state.volNoise * 0.12;
+          }
+        }
+
+        // Crossfade ends of noise slightly for clean loop
+        let env = 1;
+        if (i < fadeSamples) env = i / fadeSamples;
+        else if (i > len - fadeSamples) env = (len - i) / fadeSamples;
+
+        left[i] = Math.max(-0.98, Math.min(0.98, (binL + drone + nL * env) * state.volMaster));
+        right[i] = Math.max(-0.98, Math.min(0.98, (binR + drone + nR * env) * state.volMaster));
+      }
+
+      // Convert to Int16
+      const pcmL = new Int16Array(len);
+      const pcmR = new Int16Array(len);
+      for (let i = 0; i < len; i++) {
+        pcmL[i] = left[i] < 0 ? left[i] * 0x8000 : left[i] * 0x7FFF;
+        pcmR[i] = right[i] < 0 ? right[i] * 0x8000 : right[i] * 0x7FFF;
+      }
+      return { pcmL, pcmR };
+    }
+
+    function encodeWavFallback(pcmL, pcmR, sampleRate) {
+      const numSamples = pcmL.length;
+      const buffer = new ArrayBuffer(44 + numSamples * 4);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 4, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 2, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 4, true);
+      view.setUint16(32, 4, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 4, true);
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        view.setInt16(offset, pcmL[i], true); offset += 2;
+        view.setInt16(offset, pcmR[i], true); offset += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    }
+
+    async function exportAudio() {
+      if (state.isExporting) return;
+      state.isExporting = true;
+      state.cancelExportFlag = false;
+
+      const durationMin = Number(el.exportDuration.value);
+      const totalSec = durationMin * 60;
+      const durLabel = durationMin >= 60 ? `${durationMin / 60}h` : `${durationMin}min`;
+      const baseFilename = `${state.presetSlug}-${Math.round(state.carrier)}hz-${durLabel}`;
+
+      el.exportProgressWrap.classList.remove('hidden');
+      el.btnCancelExport.classList.remove('hidden');
+      el.btnExportMp3.disabled = true;
+      el.exportStatusText.textContent = 'Gerando loop estéreo de alta qualidade...';
+      el.exportPercentText.textContent = '0%';
+      el.exportProgressBar.style.width = '0%';
+
+      await new Promise((r) => setTimeout(r, 30));
+
+      const sampleRate = 44100;
+      const loopSec = 10; // Seamless 10s loop repeated in MP3 frames
+      const { pcmL, pcmR } = generateSeamlessLoopPCM(sampleRate, loopSec);
+
+      // Check if lamejs loaded; fallback to WAV if unavailable
+      if (typeof window.lamejs === 'undefined') {
+        showToast('Biblioteca MP3 indisponível. Baixando loop em formato WAV de alta qualidade.', 'warn');
+        const wavBlob = encodeWavFallback(pcmL, pcmR, sampleRate);
+        triggerDownload(wavBlob, `${baseFilename}.wav`);
+        finishExport();
+        return;
+      }
+
+      try {
+        const encoder = new window.lamejs.Mp3Encoder(2, sampleRate, 128);
+        const blockSize = 1152;
+        const loopMp3Chunks = [];
+
+        // 1) Encode the seamless loop once into MP3 frames (fast & ultra low RAM)
+        for (let i = 0; i < pcmL.length; i += blockSize) {
+          if (state.cancelExportFlag) {
+            showToast('Exportação cancelada.', 'warn');
+            finishExport();
+            return;
+          }
+          const subL = pcmL.subarray(i, i + blockSize);
+          const subR = pcmR.subarray(i, i + blockSize);
+          const mp3buf = encoder.encodeBuffer(subL, subR);
+          if (mp3buf.length > 0) loopMp3Chunks.push(mp3buf);
+
+          if (i % (blockSize * 20) === 0) {
+            const pct = Math.min(75, Math.round((i / pcmL.length) * 75));
+            el.exportStatusText.textContent = 'Codificando frames MP3 estéreo...';
+            el.exportPercentText.textContent = `${pct}%`;
+            el.exportProgressBar.style.width = `${pct}%`;
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+        const endBuf = encoder.flush();
+        if (endBuf.length > 0) loopMp3Chunks.push(endBuf);
+
+        // 2) Repeat encoded MP3 frames to match exact requested duration
+        const repeats = Math.max(1, Math.round(totalSec / loopSec));
+        const finalParts = [];
+        for (let r = 0; r < repeats; r++) {
+          if (state.cancelExportFlag) {
+            showToast('Exportação cancelada.', 'warn');
+            finishExport();
+            return;
+          }
+          for (let k = 0; k < loopMp3Chunks.length; k++) {
+            finalParts.push(loopMp3Chunks[k]);
+          }
+          if (r % 25 === 0 || r === repeats - 1) {
+            const pct = 75 + Math.round(((r + 1) / repeats) * 25);
+            el.exportStatusText.textContent = `Montando arquivo MP3 de ${durLabel}...`;
+            el.exportPercentText.textContent = `${pct}%`;
+            el.exportProgressBar.style.width = `${pct}%`;
+            await new Promise((rsv) => setTimeout(rsv, 0));
+          }
+        }
+
+        const mp3Blob = new Blob(finalParts, { type: 'audio/mp3' });
+        triggerDownload(mp3Blob, `${baseFilename}.mp3`);
+        showToast(`Download iniciado: ${baseFilename}.mp3`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao codificar MP3. Baixando alternativa em WAV.', 'error');
+        const wavBlob = encodeWavFallback(pcmL, pcmR, sampleRate);
+        triggerDownload(wavBlob, `${baseFilename}.wav`);
+      } finally {
+        finishExport();
+      }
+    }
+
+    function finishExport() {
+      state.isExporting = false;
+      el.btnExportMp3.disabled = false;
+      el.btnCancelExport.classList.add('hidden');
+      setTimeout(() => {
+        el.exportProgressWrap.classList.add('hidden');
+      }, 1500);
+    }
+
+    /*************************************************************************
+     * EVENT LISTENERS
+     *************************************************************************/
+    el.btnPlayPause.addEventListener('click', togglePlay);
+    el.btnRandomMix.addEventListener('click', () => triggerRandomMix(false));
+    el.btnHeroAutoMix.addEventListener('click', () => {
+      el.toggleAutoMix.checked = !el.toggleAutoMix.checked;
+      scheduleAutoMix();
+      if (el.toggleAutoMix.checked) {
+        if (!state.isPlaying) {
+          togglePlay();
+        }
+        showToast(`Aleatório Automático ativado (troca a cada ${el.autoMixInterval.value}s).`, 'success');
+      } else {
+        showToast('Aleatório Automático pausado.', 'info');
+      }
+    });
+    el.btnResetTimer.addEventListener('click', () => {
+      state.remainingSec = state.durationMin * 60;
+      updateTimerUI();
+      showToast('Timer reiniciado.', 'info');
+    });
+
+    el.volMaster.addEventListener('input', (e) => {
+      state.volMaster = e.target.value / 100;
+      el.valVolMaster.textContent = `${e.target.value}%`;
+      if (audioCtx && state.isPlaying) masterGain.gain.setTargetAtTime(state.volMaster, audioCtx.currentTime, 0.08);
+    });
+    el.volBinaural.addEventListener('input', (e) => {
+      state.volBinaural = e.target.value / 100;
+      el.valVolBinaural.textContent = `${e.target.value}%`;
+      syncAudioFrequencies(0.1);
+    });
+    el.volDrone.addEventListener('input', (e) => {
+      state.volDrone = e.target.value / 100;
+      el.valVolDrone.textContent = `${e.target.value}%`;
+      syncAudioFrequencies(0.1);
+    });
+    el.volNoise.addEventListener('input', (e) => {
+      state.volNoise = e.target.value / 100;
+      el.valVolNoise.textContent = `${e.target.value}%`;
+      syncAudioFrequencies(0.1);
+    });
+
+    el.freqCarrier.addEventListener('input', (e) => {
+      state.carrier = Number(e.target.value);
+      updateReadouts();
+      syncAudioFrequencies(0.1);
+    });
+    el.freqBeat.addEventListener('input', (e) => {
+      state.beat = Number(e.target.value);
+      updateReadouts();
+      syncAudioFrequencies(0.1);
+    });
+    el.noiseType.addEventListener('change', (e) => {
+      state.noise = e.target.value;
+      updateReadouts();
+      rebuildNoiseSource();
+      syncAudioFrequencies(0.2);
+    });
+
+    document.querySelectorAll('.quick-carrier').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.carrier = Number(btn.dataset.carrier);
+        updateReadouts();
+        syncAudioFrequencies(0.35);
+      });
+    });
+
+    document.querySelectorAll('.dur-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setDuration(Number(btn.dataset.min)));
+    });
+
+    el.toggleAutoMix.addEventListener('change', scheduleAutoMix);
+    el.autoMixInterval.addEventListener('change', scheduleAutoMix);
+
+    el.btnExportMp3.addEventListener('click', exportAudio);
+    el.btnCancelExport.addEventListener('click', () => {
+      state.cancelExportFlag = true;
+    });
+
+    // Boot
+    window.addEventListener('load', () => {
+      updateReadouts();
+      updateTimerUI();
+      resizeCanvas();
+      drawVisualizer();
+    });
+  </script>
+</body>
+</html>
